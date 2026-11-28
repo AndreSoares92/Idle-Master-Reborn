@@ -87,7 +87,7 @@ namespace IdleMasterReborn
             {
                 AllBadges.Clear();
                 var games = await SteamLibrary.GetOwnedGamesAsync();
-                foreach (var game in games)
+                foreach (var game in games.OrderByDescending(g => g.HoursPlayed).ThenBy(g => g.Name, StringComparer.CurrentCultureIgnoreCase))
                 {
                     if (game.HoursPlayed < Settings.Default.TargetHours
                         && !Settings.Default.blacklist.Contains(game.AppId.ToString())
