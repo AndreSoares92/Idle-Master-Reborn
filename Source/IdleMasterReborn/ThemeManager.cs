@@ -210,6 +210,8 @@ namespace IdleMasterReborn
                     lv.DrawColumnHeader -= DarkListView_DrawColumnHeader;
                     lv.DrawItem -= DarkListView_DrawItem;
                     lv.DrawSubItem -= DarkListView_DrawSubItem;
+                    lv.ColumnWidthChanging -= ListView_ColumnWidthChanging;
+                    lv.ColumnWidthChanging += ListView_ColumnWidthChanging;
                     AutoFillFirstColumn(lv);
 
                     if (isDark)
@@ -282,6 +284,34 @@ namespace IdleMasterReborn
             }
         }
 
+        private static int GetMinimumColumnWidth(ListView lv, ColumnHeader col)
+        {
+            if (lv == null || col == null)
+                return 48;
+
+            string baseTitle = (col.Text ?? string.Empty).Replace(" ▲", string.Empty).Replace(" ▼", string.Empty).Trim();
+            int measured = TextRenderer.MeasureText(baseTitle + " ▲", lv.Font).Width + 16;
+            return Math.Max(48, measured);
+        }
+
+        private static void ListView_ColumnWidthChanging(object sender, ColumnWidthChangingEventArgs e)
+        {
+            var lv = sender as ListView;
+            if (lv == null || e.ColumnIndex < 0 || e.ColumnIndex >= lv.Columns.Count)
+                return;
+
+            var col = lv.Columns[e.ColumnIndex];
+            if (col.Width == 0 && e.NewWidth == 0)
+                return;
+
+            int minWidth = GetMinimumColumnWidth(lv, col);
+            if (e.NewWidth < minWidth)
+            {
+                e.NewWidth = minWidth;
+                e.Cancel = true;
+            }
+        }
+
         internal static void AutoFillFirstColumn(ListView lv)
         {
             if (lv == null || lv.Columns.Count == 0 || lv.ClientSize.Width <= 0)
@@ -290,10 +320,20 @@ namespace IdleMasterReborn
             int otherWidths = 0;
             for (int i = 1; i < lv.Columns.Count; i++)
             {
-                otherWidths += lv.Columns[i].Width;
+                var col = lv.Columns[i];
+                if (col.Width > 0)
+                {
+                    int minCol = GetMinimumColumnWidth(lv, col);
+                    if (col.Width < minCol)
+                    {
+                        col.Width = minCol;
+                    }
+                }
+                otherWidths += col.Width;
             }
 
-            int targetWidth = Math.Max(120, lv.ClientSize.Width - otherWidths);
+            int minFirst = GetMinimumColumnWidth(lv, lv.Columns[0]);
+            int targetWidth = Math.Max(minFirst, lv.ClientSize.Width - otherWidths);
             if (lv.Columns[0].Width != targetWidth)
             {
                 lv.Columns[0].Width = targetWidth;
