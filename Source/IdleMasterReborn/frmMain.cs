@@ -722,7 +722,7 @@ namespace IdleMasterReborn
                 lblIdle.Text = string.Format(
                     "{0} " + localization.strings.games_left_to_idle
                     + ", {1} " + localization.strings.idle_now
-                    + ".", (CardsRemaining > 0 ? GamesRemaining : numberOfCardsInIdle), numberOfCardsInIdle);
+                    + ".", ((CardsRemaining > 0 || Settings.Default.IdlingModeTargetHours) ? GamesRemaining : numberOfCardsInIdle), numberOfCardsInIdle);
                 if (Settings.Default.IdlingModeTargetHours)
                 {
                     lblDrops.Text = string.Format(localization.strings.target_hours_status, Settings.Default.TargetHours.ToString("0.0"));
