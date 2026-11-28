@@ -1,5 +1,6 @@
 using System;
 using System.Drawing;
+using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
 using IdleMasterReborn.Properties;
@@ -12,9 +13,6 @@ namespace IdleMasterReborn
         private const string PersonalizeKey = @"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize";
         private const int DwmwaUseImmersiveDarkModeBefore20H1 = 19;
         private const int DwmwaUseImmersiveDarkMode = 20;
-        private const int DwmwaCaptionColor = 35;
-        private const int DwmwaTextColor = 36;
-        private const int DwmwaColorDefault = unchecked((int)0xFFFFFFFF);
         private const int LvmGetHeader = 0x101F;
 
         [DllImport("dwmapi.dll")]
@@ -79,12 +77,6 @@ namespace IdleMasterReborn
                 {
                     DwmSetWindowAttribute(form.Handle, DwmwaUseImmersiveDarkModeBefore20H1, ref useImmersiveDarkMode, sizeof(int));
                 }
-
-                // Windows 11 22H2+: override accent-colored title bar with dark surface when in dark mode.
-                int captionColor = isDark ? 0x00262626 : DwmwaColorDefault;
-                int textColor = isDark ? 0x00DCDCDC : DwmwaColorDefault;
-                DwmSetWindowAttribute(form.Handle, DwmwaCaptionColor, ref captionColor, sizeof(int));
-                DwmSetWindowAttribute(form.Handle, DwmwaTextColor, ref textColor, sizeof(int));
             }
             catch
             {
@@ -212,13 +204,12 @@ namespace IdleMasterReborn
                 var lv = ctrl as ListView;
                 if (lv != null)
                 {
+                    EnableDoubleBuffer(lv);
                     lv.BorderStyle = BorderStyle.FixedSingle;
                     ApplyScrollBarTheme(lv, isDark);
                     lv.DrawColumnHeader -= DarkListView_DrawColumnHeader;
                     lv.DrawItem -= DarkListView_DrawItem;
                     lv.DrawSubItem -= DarkListView_DrawSubItem;
-                    lv.SizeChanged -= ListView_SizeChanged;
-                    lv.SizeChanged += ListView_SizeChanged;
                     AutoFillFirstColumn(lv);
 
                     if (isDark)
@@ -291,16 +282,7 @@ namespace IdleMasterReborn
             }
         }
 
-        private static void ListView_SizeChanged(object sender, EventArgs e)
-        {
-            var lv = sender as ListView;
-            if (lv != null)
-            {
-                AutoFillFirstColumn(lv);
-            }
-        }
-
-        private static void AutoFillFirstColumn(ListView lv)
+        internal static void AutoFillFirstColumn(ListView lv)
         {
             if (lv == null || lv.Columns.Count == 0 || lv.ClientSize.Width <= 0)
                 return;
@@ -348,14 +330,87 @@ namespace IdleMasterReborn
             TextRenderer.DrawText(e.Graphics, e.Header != null ? e.Header.Text : string.Empty, e.Font, textBounds, Color.FromArgb(220, 220, 220), flags);
         }
 
+        private static void EnableDoubleBuffer(Control ctrl)
+        {
+            try
+            {
+                var prop = typeof(Control).GetProperty("DoubleBuffered", BindingFlags.Instance | BindingFlags.NonPublic);
+                if (prop != null)
+                {
+                    prop.SetValue(ctrl, true, null);
+                }
+            }
+            catch
+            {
+            }
+        }
+
         private static void DarkListView_DrawItem(object sender, DrawListViewItemEventArgs e)
         {
-            e.DrawDefault = true;
+            e.DrawDefault = false;
         }
 
         private static void DarkListView_DrawSubItem(object sender, DrawListViewSubItemEventArgs e)
         {
-            e.DrawDefault = true;
+            var lv = sender as ListView;
+            bool isSelected = e.Item != null && e.Item.Selected;
+
+            Color bgColor = isSelected ? Color.FromArgb(62, 72, 84) : Color.FromArgb(32, 32, 32);
+            Color fgColor = isSelected ? Color.White : Settings.Default.colorTxt;
+
+            using (var bgBrush = new SolidBrush(bgColor))
+            {
+                e.Graphics.FillRectangle(bgBrush, e.Bounds);
+            }
+
+            Rectangle textBounds = new Rectangle(e.Bounds.X + 4, e.Bounds.Y, Math.Max(0, e.Bounds.Width - 8), e.Bounds.Height);
+
+            if (e.ColumnIndex == 0 && lv != null && lv.CheckBoxes && e.Item != null)
+            {
+                int boxSize = 13;
+                int boxX = e.Bounds.X + 5;
+                int boxY = e.Bounds.Y + Math.Max(0, (e.Bounds.Height - boxSize) / 2);
+                var boxRect = new Rectangle(boxX, boxY, boxSize, boxSize);
+
+                Color boxFill = e.Item.Checked ? Color.FromArgb(58, 120, 194) : Color.FromArgb(38, 38, 38);
+                Color boxBorder = e.Item.Checked ? Color.FromArgb(91, 155, 213) : Color.FromArgb(136, 136, 136);
+
+                using (var fillBrush = new SolidBrush(boxFill))
+                using (var borderPen = new Pen(boxBorder))
+                {
+                    e.Graphics.FillRectangle(fillBrush, boxRect);
+                    e.Graphics.DrawRectangle(borderPen, boxRect);
+                }
+
+                if (e.Item.Checked)
+                {
+                    using (var checkPen = new Pen(Color.White, 1.8F))
+                    {
+                        var prevMode = e.Graphics.SmoothingMode;
+                        e.Graphics.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+                        e.Graphics.DrawLines(checkPen, new Point[]
+                        {
+                            new Point(boxX + 3, boxY + 6),
+                            new Point(boxX + 5, boxY + 9),
+                            new Point(boxX + 10, boxY + 4)
+                        });
+                        e.Graphics.SmoothingMode = prevMode;
+                    }
+                }
+
+                textBounds = new Rectangle(e.Bounds.X + 23, e.Bounds.Y, Math.Max(0, e.Bounds.Width - 27), e.Bounds.Height);
+            }
+
+            TextFormatFlags flags = TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix;
+            if (e.Header != null && e.Header.TextAlign == HorizontalAlignment.Right)
+                flags |= TextFormatFlags.Right;
+            else if (e.Header != null && e.Header.TextAlign == HorizontalAlignment.Center)
+                flags |= TextFormatFlags.HorizontalCenter;
+            else
+                flags |= TextFormatFlags.Left;
+
+            string text = e.SubItem != null ? e.SubItem.Text : string.Empty;
+            TextRenderer.DrawText(e.Graphics, text, e.Item != null ? e.Item.Font : lv.Font, textBounds, fgColor, flags);
         }
 
         private static void DarkDisabledButton_Paint(object sender, PaintEventArgs e)

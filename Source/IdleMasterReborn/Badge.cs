@@ -19,7 +19,11 @@ namespace IdleMasterReborn
         public string StringId
         {
             get { return AppId.ToString(); }
-            set { AppId = string.IsNullOrWhiteSpace(value) ? 0 : int.Parse(value); }
+            set
+            {
+                int parsed;
+                AppId = !string.IsNullOrWhiteSpace(value) && int.TryParse(value, out parsed) ? parsed : 0;
+            }
         }
 
         public int RemainingCard { get; set; }
@@ -31,19 +35,31 @@ namespace IdleMasterReborn
 
         public bool InIdle { get { return idleProcess != null && !idleProcess.HasExited; } }
 
+        public bool WasStarted { get; private set; }
+
+        public int FailedLaunchCount { get; set; }
+
         public Process Idle()
         {
             if (InIdle)
                 return idleProcess;
 
+            WasStarted = true;
             idleProcess = Process.Start(new ProcessStartInfo("steam-idle.exe", AppId.ToString()) { WindowStyle = ProcessWindowStyle.Hidden });
             return idleProcess;
         }
 
         public void StopIdle()
         {
-            if (InIdle)
-                idleProcess.Kill();
+            WasStarted = false;
+            try
+            {
+                if (InIdle)
+                    idleProcess.Kill();
+            }
+            catch
+            {
+            }
         }
 
         public async Task<bool> CanCardDrops()
@@ -82,8 +98,25 @@ namespace IdleMasterReborn
 
         public void UpdateStats(string remaining, string hours)
         {
-            RemainingCard = string.IsNullOrWhiteSpace(remaining) ? 0 : int.Parse(remaining);
-            HoursPlayed = string.IsNullOrWhiteSpace(hours) ? 0 : double.Parse(hours, new NumberFormatInfo());
+            int parsedRemaining;
+            RemainingCard = !string.IsNullOrWhiteSpace(remaining) && int.TryParse(remaining, out parsedRemaining) ? parsedRemaining : 0;
+
+            double parsedHours = 0;
+            if (!string.IsNullOrWhiteSpace(hours))
+            {
+                string normalized = hours.Trim();
+                if (normalized.Contains(",") && !normalized.Contains("."))
+                {
+                    normalized = normalized.Replace(",", ".");
+                }
+                else
+                {
+                    normalized = normalized.Replace(",", string.Empty);
+                }
+
+                double.TryParse(normalized, NumberStyles.Any, CultureInfo.InvariantCulture, out parsedHours);
+            }
+            HoursPlayed = parsedHours;
         }
 
         public override bool Equals(object obj)

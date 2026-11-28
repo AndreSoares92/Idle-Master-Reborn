@@ -152,7 +152,7 @@ namespace IdleMasterReborn
                     double minutes = 0;
                     if (double.TryParse(Convert.ToString(dict["playtime_forever"], CultureInfo.InvariantCulture), NumberStyles.Any, CultureInfo.InvariantCulture, out minutes))
                     {
-                        hours = Math.Round(minutes / 60.0, 1);
+                        hours = Math.Floor((minutes / 60.0) * 10.0) / 10.0;
                     }
                 }
                 else if (dict.ContainsKey("hours_forever"))

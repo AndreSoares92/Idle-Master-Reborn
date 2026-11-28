@@ -57,7 +57,7 @@ namespace IdleMasterReborn
             this.skipGameToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             this.reloadBadgesToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             this.hourBoostToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
-            this.stopHourBoostToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
+            this.lnkStopHourBoost = new System.Windows.Forms.LinkLabel();
             this.toolStripMenuItem2 = new System.Windows.Forms.ToolStripSeparator();
             this.blacklistCurrentGameToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             this.helpToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
@@ -230,7 +230,6 @@ namespace IdleMasterReborn
             this.settingsToolStripMenuItem,
             this.blacklistToolStripMenuItem,
             this.hourBoostToolStripMenuItem,
-            this.stopHourBoostToolStripMenuItem,
             this.accountsToolStripMenuItem,
             this.toolStripMenuItem1,
             this.exitToolStripMenuItem});
@@ -328,14 +327,17 @@ namespace IdleMasterReborn
             this.hourBoostToolStripMenuItem.Text = "Hour Boost";
             this.hourBoostToolStripMenuItem.Click += new System.EventHandler(this.hourBoostToolStripMenuItem_Click);
             // 
-            // stopHourBoostToolStripMenuItem
+            // lnkStopHourBoost
             // 
-            this.stopHourBoostToolStripMenuItem.Image = global::IdleMasterReborn.Properties.Resources.imgFalse;
-            this.stopHourBoostToolStripMenuItem.Name = "stopHourBoostToolStripMenuItem";
-            this.stopHourBoostToolStripMenuItem.Size = new System.Drawing.Size(194, 22);
-            this.stopHourBoostToolStripMenuItem.Text = "Stop Hour Boost (Back to Cards)";
-            this.stopHourBoostToolStripMenuItem.Visible = false;
-            this.stopHourBoostToolStripMenuItem.Click += new System.EventHandler(this.stopHourBoostToolStripMenuItem_Click);
+            this.lnkStopHourBoost.AutoSize = true;
+            this.lnkStopHourBoost.Location = new System.Drawing.Point(120, 92);
+            this.lnkStopHourBoost.Name = "lnkStopHourBoost";
+            this.lnkStopHourBoost.Size = new System.Drawing.Size(96, 13);
+            this.lnkStopHourBoost.TabIndex = 31;
+            this.lnkStopHourBoost.TabStop = true;
+            this.lnkStopHourBoost.Text = "(Stop Hour Boost)";
+            this.lnkStopHourBoost.Visible = false;
+            this.lnkStopHourBoost.LinkClicked += new System.Windows.Forms.LinkLabelLinkClickedEventHandler(this.lnkStopHourBoost_LinkClicked);
             // 
             // toolStripMenuItem2
             // 
@@ -597,6 +599,7 @@ namespace IdleMasterReborn
             this.BackColor = System.Drawing.SystemColors.Control;
             this.ClientSize = new System.Drawing.Size(390, 339);
             this.Controls.Add(this.lnkLatestRelease);
+            this.Controls.Add(this.lnkStopHourBoost);
             this.Controls.Add(this.lblHoursPlayed);
             this.Controls.Add(this.GamesState);
             this.Controls.Add(this.lblSignedOnAs);
@@ -680,7 +683,7 @@ namespace IdleMasterReborn
         private ToolStripMenuItem skipGameToolStripMenuItem;
         private ToolStripMenuItem reloadBadgesToolStripMenuItem;
         private ToolStripMenuItem hourBoostToolStripMenuItem;
-        private ToolStripMenuItem stopHourBoostToolStripMenuItem;
+        private LinkLabel lnkStopHourBoost;
         private NotifyIcon notifyIcon1;
         private PictureBox picReadingPage;
         private ToolStripMenuItem blacklistToolStripMenuItem;

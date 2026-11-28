@@ -29,6 +29,7 @@ namespace IdleMasterReborn
         private bool _showingAccountMismatchDialog = false;
         private bool _wasAccountMismatch = false;
         private int _idleSessionVersion = 0;
+        private bool _verifyingTargetHours = false;
         public List<Badge> AllBadges { get; set; }
 
         public IEnumerable<Badge> CanIdleBadges
@@ -432,6 +433,28 @@ namespace IdleMasterReborn
                 lblGameName.MaximumSize = new Size(maxWidth, lblCurrentStatus.Height + 6);
             }
             lblGameName.BringToFront();
+            UpdateStopHourBoostLink();
+        }
+
+        private void UpdateStopHourBoostLink()
+        {
+            bool active = Settings.Default.IdlingModeTargetHours || Settings.Default.IdlingModeWhitelist;
+            lnkStopHourBoost.Visible = active;
+            if (!active)
+                return;
+
+            string raw = localization.strings.stop_hour_boost ?? "Stop Hour Boost";
+            int parenIdx = raw.IndexOf(" (", StringComparison.Ordinal);
+            string shortText = parenIdx > 0 ? raw.Substring(0, parenIdx).Trim() : raw.Trim();
+            lnkStopHourBoost.Text = "(" + shortText + ")";
+
+            int left = lblDrops.Visible ? lblDrops.Right + 10 : 31;
+            int maxLeft = Math.Max(31, ClientSize.Width - lnkStopHourBoost.Width - 15);
+            if (left > maxLeft)
+                left = maxLeft;
+
+            lnkStopHourBoost.Location = new Point(left, lblDrops.Top);
+            lnkStopHourBoost.BringToFront();
         }
 
         protected override void OnResize(EventArgs e)
@@ -711,6 +734,7 @@ namespace IdleMasterReborn
                     lblDrops.Visible = CardsRemaining > 0;
                 }
                 lblIdle.Visible = GamesRemaining != 0;
+                UpdateStopHourBoostLink();
             }
         }
 
@@ -747,6 +771,59 @@ namespace IdleMasterReborn
                 NextIdle();
 
             UpdateStateInfo();
+
+            if (Settings.Default.IdlingModeTargetHours && CanIdleBadges.Any(b => b.InIdle))
+            {
+                VerifyAndBackfillTargetHoursAsync();
+            }
+        }
+
+        private async void VerifyAndBackfillTargetHoursAsync()
+        {
+            if (_verifyingTargetHours || !Settings.Default.IdlingModeTargetHours)
+                return;
+
+            int session = _idleSessionVersion;
+            _verifyingTargetHours = true;
+            try
+            {
+                await Task.Delay(3500);
+                if (IsDisposed || session != _idleSessionVersion || !Settings.Default.IdlingModeTargetHours || !IsSteamReady)
+                    return;
+
+                bool anyCrashed = false;
+                foreach (var badge in AllBadges.ToList())
+                {
+                    if (badge.WasStarted && !badge.InIdle)
+                    {
+                        anyCrashed = true;
+                        badge.FailedLaunchCount++;
+                        badge.StopIdle();
+                        if (badge.FailedLaunchCount >= 2)
+                        {
+                            AllBadges.Remove(badge);
+                        }
+                    }
+                }
+
+                if (anyCrashed)
+                {
+                    UpdateIdleProcesses();
+                }
+                else
+                {
+                    RefreshGamesStateListView();
+                    UpdateStateInfo();
+                }
+            }
+            catch (Exception ex)
+            {
+                Logger.Exception(ex, "frmMain -> VerifyAndBackfillTargetHoursAsync");
+            }
+            finally
+            {
+                _verifyingTargetHours = false;
+            }
         }
 
         private void GamesState_ColumnClick(object sender, ColumnClickEventArgs e)
@@ -765,33 +842,52 @@ namespace IdleMasterReborn
 
         private void RefreshGamesStateListView()
         {
-            GamesState.Items.Clear();
-
-            var idlingBadges = CanIdleBadges.Where(b => b.InIdle);
-            IEnumerable<Badge> sorted = _gamesSortColumn == 1
-                ? (_gamesSortAscending
-                    ? idlingBadges.OrderBy(b => b.HoursPlayed).ThenBy(b => b.Name, StringComparer.CurrentCultureIgnoreCase)
-                    : idlingBadges.OrderByDescending(b => b.HoursPlayed).ThenBy(b => b.Name, StringComparer.CurrentCultureIgnoreCase))
-                : (_gamesSortAscending
-                    ? idlingBadges.OrderBy(b => b.Name, StringComparer.CurrentCultureIgnoreCase)
-                    : idlingBadges.OrderByDescending(b => b.Name, StringComparer.CurrentCultureIgnoreCase));
-
-            foreach (var badge in sorted)
+            GamesState.BeginUpdate();
+            try
             {
-                var line = new ListViewItem(badge.Name);
-                line.SubItems.Add(badge.HoursPlayed.ToString("0.0"));
-                GamesState.Items.Add(line);
+                GamesState.Items.Clear();
+
+                var idlingBadges = CanIdleBadges.Where(b => b.InIdle);
+                IEnumerable<Badge> sorted = _gamesSortColumn == 1
+                    ? (_gamesSortAscending
+                        ? idlingBadges.OrderBy(b => b.HoursPlayed).ThenBy(b => b.Name, StringComparer.CurrentCultureIgnoreCase)
+                        : idlingBadges.OrderByDescending(b => b.HoursPlayed).ThenBy(b => b.Name, StringComparer.CurrentCultureIgnoreCase))
+                    : (_gamesSortAscending
+                        ? idlingBadges.OrderBy(b => b.Name, StringComparer.CurrentCultureIgnoreCase)
+                        : idlingBadges.OrderByDescending(b => b.Name, StringComparer.CurrentCultureIgnoreCase));
+
+                foreach (var badge in sorted)
+                {
+                    var line = new ListViewItem(badge.Name);
+                    line.SubItems.Add(badge.HoursPlayed.ToString("0.0"));
+                    GamesState.Items.Add(line);
+                }
+
+                string arrow = _gamesSortAscending ? " ▲" : " ▼";
+                GamesState.Columns[0].Text = localization.strings.name + (_gamesSortColumn == 0 ? arrow : string.Empty);
+                GamesState.Columns[1].Text = localization.strings.hours + (_gamesSortColumn == 1 ? arrow : string.Empty);
+
+                int hoursIdx = GamesState.Columns.IndexOf(Hours);
+                bool hideHours = Settings.Default.IdlingModeWhitelist && !Settings.Default.IdlingModeTargetHours;
+                if (hideHours)
+                {
+                    GamesState.Columns[hoursIdx].Width = 0;
+                }
+                else if (GamesState.Columns[hoursIdx].Width == 0)
+                {
+                    GamesState.Columns[hoursIdx].Width = 65;
+                }
+
+                // JN: Recolor the listview
+                GamesState.BackColor = Settings.Default.customTheme ? Color.FromArgb(32, 32, 32) : Settings.Default.colorBgdOriginal;
+                GamesState.ForeColor = Settings.Default.customTheme ? Settings.Default.colorTxt : Settings.Default.colorTxtOriginal;
+            }
+            finally
+            {
+                GamesState.EndUpdate();
             }
 
-            string arrow = _gamesSortAscending ? " ▲" : " ▼";
-            GamesState.Columns[0].Text = localization.strings.name + (_gamesSortColumn == 0 ? arrow : string.Empty);
-            GamesState.Columns[1].Text = localization.strings.hours + (_gamesSortColumn == 1 ? arrow : string.Empty);
-            GamesState.Columns[0].Width = 265;
-            GamesState.Columns[GamesState.Columns.IndexOf(Hours)].Width = Settings.Default.IdlingModeWhitelist && !Settings.Default.IdlingModeTargetHours ? 0 : 65;
-
-            // JN: Recolor the listview
-            GamesState.BackColor = Settings.Default.customTheme ? Settings.Default.colorBgd : Settings.Default.colorBgdOriginal;
-            GamesState.ForeColor = Settings.Default.customTheme ? Settings.Default.colorTxt : Settings.Default.colorTxtOriginal;
+            ThemeManager.AutoFillFirstColumn(GamesState);
         }
         #endregion
 
@@ -1023,8 +1119,7 @@ namespace IdleMasterReborn
             skipGameToolStripMenuItem.Text = localization.strings.skip_current_game;
             reloadBadgesToolStripMenuItem.Text = localization.strings.reload_badges;
             hourBoostToolStripMenuItem.Text = localization.strings.hour_boost_menu;
-            stopHourBoostToolStripMenuItem.Text = localization.strings.stop_hour_boost;
-            stopHourBoostToolStripMenuItem.Visible = Settings.Default.IdlingModeTargetHours || Settings.Default.IdlingModeWhitelist;
+            UpdateStopHourBoostLink();
             blacklistCurrentGameToolStripMenuItem.Text = localization.strings.blacklist_current_game;
             statisticsToolStripMenuItem.Text = localization.strings.statistics;
             checkForUpdatesToolStripMenuItem.Text = localization.strings.check_for_updates;
@@ -1046,7 +1141,7 @@ namespace IdleMasterReborn
                 lnkLatestRelease.Location = point;
             }
             LayoutMainControls();
-            stopHourBoostToolStripMenuItem.Visible = Settings.Default.IdlingModeTargetHours || Settings.Default.IdlingModeWhitelist;
+            UpdateStopHourBoostLink();
 
             ThemeManager.ApplyThemeSetting();
             SetTheme();
@@ -1369,19 +1464,19 @@ namespace IdleMasterReborn
             using (var frm = new frmGameLibrary(this))
             {
                 frm.ShowDialog();
-                stopHourBoostToolStripMenuItem.Visible = Settings.Default.IdlingModeTargetHours || Settings.Default.IdlingModeWhitelist;
+                UpdateStopHourBoostLink();
             }
         }
 
-        private void stopHourBoostToolStripMenuItem_Click(object sender, EventArgs e)
+        private void lnkStopHourBoost_LinkClicked(object sender, LinkLabelLinkClickedEventArgs e)
         {
-            StopIdle();
+            BeginNewIdleSession();
             Settings.Default.IdlingModeTargetHours = false;
             Settings.Default.IdlingModeWhitelist = false;
             Settings.Default.fastMode = true;
             Settings.Default.Save();
 
-            stopHourBoostToolStripMenuItem.Visible = false;
+            UpdateStopHourBoostLink();
             AllBadges.Clear();
             ReloadCount = 0;
             tmrReadyToGo.Enabled = true;
@@ -1725,7 +1820,19 @@ namespace IdleMasterReborn
             {
                 DisableCardDropCheckTimer();
                 var games = await SteamLibrary.GetOwnedGamesAsync();
-                var gameMap = games.ToDictionary(g => g.AppId, g => g);
+                if (games.Count == 0 && await CookieClient.RefreshLoginToken())
+                {
+                    games = await SteamLibrary.GetOwnedGamesAsync();
+                }
+
+                var gameMap = new Dictionary<int, OwnedGame>();
+                foreach (var g in games)
+                {
+                    if (!gameMap.ContainsKey(g.AppId))
+                    {
+                        gameMap[g.AppId] = g;
+                    }
+                }
 
                 foreach (var badge in AllBadges.ToList())
                 {
@@ -1970,6 +2077,7 @@ namespace IdleMasterReborn
                 lnkLatestRelease.LinkColor
                     = lnkSignIn.LinkColor
                     = lnkResetCookies.LinkColor
+                    = lnkStopHourBoost.LinkColor
                     = lblCurrentRemaining.ForeColor
                     = lblGameName.LinkColor
                     = lblCurrentStatus.LinkColor
@@ -2040,7 +2148,6 @@ namespace IdleMasterReborn
                 skipGameToolStripMenuItem.Image = whiteIcons ? Resources.imgSkip_w : Resources.imgSkip;
                 reloadBadgesToolStripMenuItem.Image = whiteIcons ? Resources.imgReload_w : Resources.imgReload;
                 hourBoostToolStripMenuItem.Image = whiteIcons ? Resources.imgClock_w : Resources.imgClock;
-                stopHourBoostToolStripMenuItem.Image = whiteIcons ? Resources.imgFalse_w : Resources.imgFalse;
                 blacklistCurrentGameToolStripMenuItem.Image = whiteIcons ? Resources.imgBlacklist_w : Resources.imgBlacklist;
                 // Help
                 statisticsToolStripMenuItem.Image = whiteIcons ? Resources.imgStatistics_w : Resources.imgStatistics;

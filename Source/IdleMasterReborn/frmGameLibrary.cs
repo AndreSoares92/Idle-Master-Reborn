@@ -88,7 +88,7 @@ namespace IdleMasterReborn
 
             nudTargetHours = new NumericUpDown
             {
-                Location = new Point(195, 402),
+                Location = new Point(182, 402),
                 Size = new Size(70, 22),
                 DecimalPlaces = 1,
                 Increment = 0.5M,
@@ -96,11 +96,13 @@ namespace IdleMasterReborn
                 Maximum = 10000M,
                 Value = (decimal)Math.Max(0.5, Math.Min(10000.0, Settings.Default.TargetHours))
             };
+            nudTargetHours.ValueChanged += (s, e) => UpdateTargetCountPreview();
+            nudTargetHours.TextChanged += (s, e) => UpdateTargetCountPreview();
 
             btnFarmToTarget = new Button
             {
-                Location = new Point(275, 400),
-                Size = new Size(233, 26),
+                Location = new Point(260, 400),
+                Size = new Size(248, 26),
                 Text = localization.strings.library_start_target
             };
             btnFarmToTarget.Click += btnFarmToTarget_Click;
@@ -162,11 +164,36 @@ namespace IdleMasterReborn
             UpdateSelectedCountLabel();
 
             btnStart.Enabled = false;
+            btnFarmToTarget.Enabled = false;
             lvGames.Items.Add(new ListViewItem(localization.strings.library_loading));
 
             _allGames = await SteamLibrary.GetOwnedGamesAsync();
             btnStart.Enabled = true;
+            UpdateTargetCountPreview();
             PopulateList();
+        }
+
+        private void UpdateTargetCountPreview()
+        {
+            if (_allGames == null || _allGames.Count == 0)
+            {
+                btnFarmToTarget.Text = localization.strings.library_start_target;
+                return;
+            }
+
+            decimal target = nudTargetHours.Value;
+            decimal typed;
+            if (!string.IsNullOrWhiteSpace(nudTargetHours.Text) && decimal.TryParse(nudTargetHours.Text, out typed))
+            {
+                target = Math.Max(nudTargetHours.Minimum, Math.Min(nudTargetHours.Maximum, typed));
+            }
+
+            int pending = _allGames.Count(g =>
+                g.HoursPlayed < (double)target
+                && !Settings.Default.blacklist.Contains(g.AppId.ToString()));
+
+            btnFarmToTarget.Text = string.Format("{0} ({1})", localization.strings.library_start_target, pending);
+            btnFarmToTarget.Enabled = pending > 0;
         }
 
         private void ApplyTheme()
@@ -239,6 +266,7 @@ namespace IdleMasterReborn
             }
 
             lvGames.EndUpdate();
+            ThemeManager.AutoFillFirstColumn(lvGames);
             _isPopulating = false;
             UpdateSelectedCountLabel();
         }
