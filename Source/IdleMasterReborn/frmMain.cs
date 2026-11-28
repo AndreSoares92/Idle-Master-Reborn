@@ -438,7 +438,9 @@ namespace IdleMasterReborn
 
         private void UpdateStopHourBoostLink()
         {
-            bool active = Settings.Default.IdlingModeTargetHours || Settings.Default.IdlingModeWhitelist;
+            bool active = (Settings.Default.IdlingModeTargetHours || Settings.Default.IdlingModeWhitelist)
+                && !picReadingPage.Visible
+                && lblIdle.Visible;
             lnkStopHourBoost.Visible = active;
             if (!active)
                 return;
