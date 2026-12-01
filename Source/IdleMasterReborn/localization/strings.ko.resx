@@ -507,4 +507,10 @@
 
 계속하려면 Steam 또는 파일 → 계정에서 같은 계정으로 전환하세요.</value>
   </data>
+  <data name="library_start_selected_target" xml:space="preserve">
+    <value>선택한 게임 목표까지 파밍</value>
+  </data>
+  <data name="target_hours_complete" xml:space="preserve">
+    <value>목표 시간 달성 완료</value>
+  </data>
 </root>

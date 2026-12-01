@@ -29,7 +29,6 @@ namespace IdleMasterReborn
         private bool _showingAccountMismatchDialog = false;
         private bool _wasAccountMismatch = false;
         private int _idleSessionVersion = 0;
-        private bool _verifyingTargetHours = false;
         public List<Badge> AllBadges { get; set; }
 
         public IEnumerable<Badge> CanIdleBadges
@@ -87,8 +86,14 @@ namespace IdleMasterReborn
             {
                 AllBadges.Clear();
                 var games = await SteamLibrary.GetOwnedGamesAsync();
+                bool onlySelected = Settings.Default.IdlingModeWhitelist;
                 foreach (var game in games.OrderByDescending(g => g.HoursPlayed).ThenBy(g => g.Name, StringComparer.CurrentCultureIgnoreCase))
                 {
+                    if (onlySelected && !Settings.Default.whitelist.Contains(game.AppId.ToString()))
+                    {
+                        continue;
+                    }
+
                     if (game.HoursPlayed < Settings.Default.TargetHours
                         && !Settings.Default.blacklist.Contains(game.AppId.ToString())
                         && !AllBadges.Any(badge => badge.AppId.Equals(game.AppId)))
@@ -351,7 +356,7 @@ namespace IdleMasterReborn
                         {
                             StartMultipleIdle();
                         }
-                        TimeLeft = 300;
+                        TimeLeft = 120;
                     }
                     else if (Settings.Default.IdlingModeWhitelist)
                     {
@@ -569,7 +574,7 @@ namespace IdleMasterReborn
             // Update label controls
             lblCurrentRemaining.Text = badge.RemainingCard == -1 ? "" : CurrentBadge.RemainingCard + " " + localization.strings.card_drops_remaining;
             lblCurrentStatus.Text = localization.strings.currently_ingame;
-            lblHoursPlayed.Visible = !Settings.Default.IdlingModeWhitelist;
+            lblHoursPlayed.Visible = !Settings.Default.IdlingModeWhitelist || Settings.Default.IdlingModeTargetHours;
             lblHoursPlayed.Text = CurrentBadge.HoursPlayed + " " + localization.strings.hrs_on_record;
 
             // Show the footer
@@ -680,13 +685,31 @@ namespace IdleMasterReborn
         public void IdleComplete()
         {
             // Deactivate the timer control and inform the user that the program is finished
-            lblCurrentStatus.Text = localization.strings.idling_complete;
+            bool wasTargetHours = Settings.Default.IdlingModeTargetHours;
+            lblCurrentStatus.Text = wasTargetHours
+                ? localization.strings.target_hours_complete
+                : localization.strings.idling_complete;
             lblCurrentStatus.Enabled = true;
 
             lblGameName.Visible = false;
             btnPause.Visible = false;
-            btnSkip.Visible = true;
-            // TODO: Refresh button?
+            lnkStopHourBoost.Visible = false;
+
+            if (wasTargetHours)
+            {
+                Settings.Default.IdlingModeTargetHours = false;
+                Settings.Default.IdlingModeWhitelist = false;
+                Settings.Default.fastMode = true;
+                Settings.Default.Save();
+
+                lblDrops.Visible = false;
+                lblIdle.Visible = false;
+                btnSkip.Visible = false;
+            }
+            else
+            {
+                btnSkip.Visible = true;
+            }
 
             // Resize the form
             int neededWidth = lblCurrentStatus.Right + btnSkip.Width + 28;
@@ -773,58 +796,48 @@ namespace IdleMasterReborn
                 NextIdle();
 
             UpdateStateInfo();
-
-            if (Settings.Default.IdlingModeTargetHours && CanIdleBadges.Any(b => b.InIdle))
-            {
-                VerifyAndBackfillTargetHoursAsync();
-            }
         }
 
-        private async void VerifyAndBackfillTargetHoursAsync()
+        private void BackfillExitedTargetHoursGames()
         {
-            if (_verifyingTargetHours || !Settings.Default.IdlingModeTargetHours)
+            if (!Settings.Default.IdlingModeTargetHours || !IsSteamReady || AllBadges == null)
                 return;
 
-            int session = _idleSessionVersion;
-            _verifyingTargetHours = true;
-            try
+            bool needsUpdate = false;
+            foreach (var badge in AllBadges.ToList())
             {
-                await Task.Delay(3500);
-                if (IsDisposed || session != _idleSessionVersion || !Settings.Default.IdlingModeTargetHours || !IsSteamReady)
-                    return;
-
-                bool anyCrashed = false;
-                foreach (var badge in AllBadges.ToList())
+                if (badge.WasStarted && !badge.InIdle)
                 {
-                    if (badge.WasStarted && !badge.InIdle)
+                    needsUpdate = true;
+                    badge.FailedLaunchCount++;
+                    badge.StopIdle();
+                    if (badge.FailedLaunchCount >= 2)
                     {
-                        anyCrashed = true;
-                        badge.FailedLaunchCount++;
-                        badge.StopIdle();
-                        if (badge.FailedLaunchCount >= 2)
-                        {
-                            AllBadges.Remove(badge);
-                        }
+                        AllBadges.Remove(badge);
                     }
                 }
+            }
 
-                if (anyCrashed)
+            if (!needsUpdate && CanIdleBadges.Count(b => b.InIdle) < MaxSimultanousCards && CanIdleBadges.Any(b => !b.InIdle))
+            {
+                needsUpdate = true;
+            }
+
+            if (needsUpdate)
+            {
+                if (CanIdleBadges.Any())
                 {
                     UpdateIdleProcesses();
+                    if (CanIdleBadges.Count() == 1 && CurrentBadge == null)
+                    {
+                        StartSoloIdle(CanIdleBadges.First());
+                    }
                 }
                 else
                 {
-                    RefreshGamesStateListView();
-                    UpdateStateInfo();
+                    StopIdle();
+                    IdleComplete();
                 }
-            }
-            catch (Exception ex)
-            {
-                Logger.Exception(ex, "frmMain -> VerifyAndBackfillTargetHoursAsync");
-            }
-            finally
-            {
-                _verifyingTargetHours = false;
             }
         }
 
@@ -840,6 +853,7 @@ namespace IdleMasterReborn
                 _gamesSortAscending = (e.Column == 0);
             }
             RefreshGamesStateListView();
+            UpdateStateInfo();
         }
 
         private void RefreshGamesStateListView()
@@ -889,6 +903,10 @@ namespace IdleMasterReborn
                 GamesState.EndUpdate();
             }
 
+            if (GamesState.Items.Count > 0)
+            {
+                GamesState.EnsureVisible(0);
+            }
             ThemeManager.AutoFillFirstColumn(GamesState);
         }
         #endregion
@@ -1861,7 +1879,7 @@ namespace IdleMasterReborn
                     {
                         StartSoloIdle(CanIdleBadges.First());
                     }
-                    TimeLeft = 300;
+                    TimeLeft = 120;
                     EnableCardDropCheckTimer();
                 }
                 else
@@ -1919,6 +1937,10 @@ namespace IdleMasterReborn
             {
                 TimeLeft = TimeLeft - 1;
                 lblTimer.Text = TimeSpan.FromSeconds(TimeLeft).ToString(@"mm\:ss");
+                if (Settings.Default.IdlingModeTargetHours && IsSteamReady && TimeLeft > 0 && TimeLeft % 5 == 0)
+                {
+                    BackfillExitedTargetHoursGames();
+                }
             }
         }
 

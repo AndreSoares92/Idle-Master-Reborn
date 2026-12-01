@@ -505,4 +505,10 @@
 
 สลับไปใช้บัญชีเดียวกันใน Steam หรือที่ ไฟล์ → บัญชี เพื่อดำเนินการต่อ</value>
   </data>
+  <data name="library_start_selected_target" xml:space="preserve">
+    <value>ฟาร์มเกมที่เลือกจนถึงเป้าหมาย</value>
+  </data>
+  <data name="target_hours_complete" xml:space="preserve">
+    <value>ครบตามเป้าหมายชั่วโมงแล้ว</value>
+  </data>
 </root>

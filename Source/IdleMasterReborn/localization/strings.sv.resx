@@ -506,4 +506,10 @@ Vill du öppna nedladdningssidan?</value>
 
 Byt till samma konto i Steam eller under Arkiv → Konton för att fortsätta.</value>
   </data>
+  <data name="library_start_selected_target" xml:space="preserve">
+    <value>Farma valda till målet</value>
+  </data>
+  <data name="target_hours_complete" xml:space="preserve">
+    <value>Timmål uppnått</value>
+  </data>
 </root>

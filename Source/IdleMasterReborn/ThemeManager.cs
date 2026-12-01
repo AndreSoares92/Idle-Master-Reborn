@@ -1,6 +1,6 @@
 using System;
+using System.Collections.Generic;
 using System.Drawing;
-using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
 using IdleMasterReborn.Properties;
@@ -14,6 +14,8 @@ namespace IdleMasterReborn
         private const int DwmwaUseImmersiveDarkModeBefore20H1 = 19;
         private const int DwmwaUseImmersiveDarkMode = 20;
         private const int LvmGetHeader = 0x101F;
+        private const int LvmSetExtendedListViewStyle = 0x1036;
+        private const int LvsExDoubleBuffer = 0x00010000;
 
         [DllImport("dwmapi.dll")]
         private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int attrValue, int attrSize);
@@ -204,7 +206,6 @@ namespace IdleMasterReborn
                 var lv = ctrl as ListView;
                 if (lv != null)
                 {
-                    EnableDoubleBuffer(lv);
                     lv.BorderStyle = BorderStyle.FixedSingle;
                     ApplyScrollBarTheme(lv, isDark);
                     lv.DrawColumnHeader -= DarkListView_DrawColumnHeader;
@@ -212,6 +213,7 @@ namespace IdleMasterReborn
                     lv.DrawSubItem -= DarkListView_DrawSubItem;
                     lv.ColumnWidthChanging -= ListView_ColumnWidthChanging;
                     lv.ColumnWidthChanging += ListView_ColumnWidthChanging;
+                    AttachEmptyAreaPainter(lv, isDark);
                     AutoFillFirstColumn(lv);
 
                     if (isDark)
@@ -272,6 +274,7 @@ namespace IdleMasterReborn
                 var lv = ctrl as ListView;
                 if (lv != null)
                 {
+                    SendMessage(lv.Handle, LvmSetExtendedListViewStyle, (IntPtr)LvsExDoubleBuffer, (IntPtr)LvsExDoubleBuffer);
                     IntPtr headerHwnd = SendMessage(lv.Handle, LvmGetHeader, IntPtr.Zero, IntPtr.Zero);
                     if (headerHwnd != IntPtr.Zero)
                     {
@@ -338,6 +341,7 @@ namespace IdleMasterReborn
             {
                 lv.Columns[0].Width = targetWidth;
             }
+            lv.Invalidate();
         }
 
         private static void DarkListView_DrawColumnHeader(object sender, DrawListViewColumnHeaderEventArgs e)
@@ -368,21 +372,6 @@ namespace IdleMasterReborn
 
             Rectangle textBounds = new Rectangle(e.Bounds.X + 4, e.Bounds.Y, Math.Max(0, e.Bounds.Width - 8), e.Bounds.Height);
             TextRenderer.DrawText(e.Graphics, e.Header != null ? e.Header.Text : string.Empty, e.Font, textBounds, Color.FromArgb(220, 220, 220), flags);
-        }
-
-        private static void EnableDoubleBuffer(Control ctrl)
-        {
-            try
-            {
-                var prop = typeof(Control).GetProperty("DoubleBuffered", BindingFlags.Instance | BindingFlags.NonPublic);
-                if (prop != null)
-                {
-                    prop.SetValue(ctrl, true, null);
-                }
-            }
-            catch
-            {
-            }
         }
 
         private static void DarkListView_DrawItem(object sender, DrawListViewItemEventArgs e)
@@ -451,6 +440,86 @@ namespace IdleMasterReborn
 
             string text = e.SubItem != null ? e.SubItem.Text : string.Empty;
             TextRenderer.DrawText(e.Graphics, text, e.Item != null ? e.Item.Font : lv.Font, textBounds, fgColor, flags);
+        }
+
+        private static readonly Dictionary<ListView, DarkListViewEmptyAreaPainter> EmptyAreaPainters = new Dictionary<ListView, DarkListViewEmptyAreaPainter>();
+
+        private static void AttachEmptyAreaPainter(ListView lv, bool isDark)
+        {
+            if (lv == null)
+                return;
+
+            DarkListViewEmptyAreaPainter painter;
+            if (!EmptyAreaPainters.TryGetValue(lv, out painter))
+            {
+                painter = new DarkListViewEmptyAreaPainter(lv, isDark);
+                EmptyAreaPainters[lv] = painter;
+                lv.Disposed += delegate
+                {
+                    painter.ReleaseHandle();
+                    EmptyAreaPainters.Remove(lv);
+                };
+            }
+            else
+            {
+                painter.SetDark(isDark);
+            }
+        }
+
+        private sealed class DarkListViewEmptyAreaPainter : NativeWindow
+        {
+            private const int WmPaint = 0x000F;
+            private readonly ListView _lv;
+            private bool _isDark;
+
+            public DarkListViewEmptyAreaPainter(ListView lv, bool isDark)
+            {
+                _lv = lv;
+                _isDark = isDark;
+
+                _lv.HandleCreated += delegate
+                {
+                    if (_lv.IsHandleCreated)
+                        AssignHandle(_lv.Handle);
+                };
+                _lv.HandleDestroyed += delegate
+                {
+                    ReleaseHandle();
+                };
+
+                if (_lv.IsHandleCreated)
+                    AssignHandle(_lv.Handle);
+            }
+
+            public void SetDark(bool isDark)
+            {
+                _isDark = isDark;
+            }
+
+            protected override void WndProc(ref Message m)
+            {
+                base.WndProc(ref m);
+
+                if (m.Msg == WmPaint && _isDark && _lv.IsHandleCreated && _lv.View == View.Details && _lv.Items.Count > 0)
+                {
+                    try
+                    {
+                        var lastItem = _lv.Items[_lv.Items.Count - 1];
+                        int topY = lastItem.Bounds.Bottom;
+                        if (topY > 0 && topY < _lv.ClientSize.Height)
+                        {
+                            using (var g = Graphics.FromHwnd(_lv.Handle))
+                            using (var brush = new SolidBrush(Color.FromArgb(32, 32, 32)))
+                            {
+                                g.FillRectangle(brush, new Rectangle(0, topY, _lv.ClientSize.Width, _lv.ClientSize.Height - topY));
+                            }
+                        }
+                    }
+                    catch
+                    {
+                    }
+                }
+            }
         }
 
         private static void DarkDisabledButton_Paint(object sender, PaintEventArgs e)

@@ -56,7 +56,7 @@ namespace IdleMasterReborn
                 }
 
                 string url = string.Format(
-                    "https://api.steampowered.com/IPlayerService/GetOwnedGames/v1/?access_token={0}&steamid={1}&include_appinfo=1&include_played_free_games=1&format=json",
+                    "https://api.steampowered.com/IPlayerService/GetOwnedGames/v1/?access_token={0}&steamid={1}&include_appinfo=1&include_played_free_games=1&include_free_sub=1&skip_unvetted_apps=0&format=json",
                     Uri.EscapeDataString(token),
                     Uri.EscapeDataString(steamId));
 

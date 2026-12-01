@@ -507,4 +507,10 @@ Voulez-vous ouvrir la page de téléchargement ?</value>
 
 Passez sur le même compte dans Steam ou dans Fichier → Comptes pour continuer.</value>
   </data>
+  <data name="library_start_selected_target" xml:space="preserve">
+    <value>Farmer la sélection jusqu'à l'objectif</value>
+  </data>
+  <data name="target_hours_complete" xml:space="preserve">
+    <value>Objectif d'heures atteint</value>
+  </data>
 </root>

@@ -508,4 +508,10 @@ Deseja abrir a página de transferência?</value>
 
 Mude para a mesma conta no Steam ou em Ficheiro → Contas para continuar.</value>
   </data>
+  <data name="library_start_selected_target" xml:space="preserve">
+    <value>Farmar selecionados até à meta</value>
+  </data>
+  <data name="target_hours_complete" xml:space="preserve">
+    <value>Meta de horas concluída</value>
+  </data>
 </root>

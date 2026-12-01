@@ -508,4 +508,10 @@ Möchten Sie die Download-Seite öffnen?</value>
 
 Wechseln Sie in Steam oder unter Datei → Konten zum selben Konto, um fortzufahren.</value>
   </data>
+  <data name="library_start_selected_target" xml:space="preserve">
+    <value>Ausgewählte bis zum Ziel farmen</value>
+  </data>
+  <data name="target_hours_complete" xml:space="preserve">
+    <value>Stundenziel erreicht</value>
+  </data>
 </root>

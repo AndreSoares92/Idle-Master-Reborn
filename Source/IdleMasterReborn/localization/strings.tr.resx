@@ -507,4 +507,10 @@ Not: İptal etmek için İptal'e basın.</value>
 
 Devam etmek için Steam'de veya Dosya → Hesaplar bölümünden aynı hesaba geçin.</value>
   </data>
+  <data name="library_start_selected_target" xml:space="preserve">
+    <value>Seçilenleri hedefe kadar kas</value>
+  </data>
+  <data name="target_hours_complete" xml:space="preserve">
+    <value>Hedef saat tamamlandı</value>
+  </data>
 </root>

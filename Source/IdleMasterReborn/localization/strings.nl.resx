@@ -507,4 +507,10 @@ Wilt u de downloadpagina openen?</value>
 
 Schakel over naar hetzelfde account in Steam of via Bestand → Accounts om door te gaan.</value>
   </data>
+  <data name="library_start_selected_target" xml:space="preserve">
+    <value>Geselecteerde farmen tot doel</value>
+  </data>
+  <data name="target_hours_complete" xml:space="preserve">
+    <value>Urendoel voltooid</value>
+  </data>
 </root>

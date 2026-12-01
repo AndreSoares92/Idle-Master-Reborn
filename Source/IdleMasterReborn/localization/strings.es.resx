@@ -508,4 +508,10 @@ Nota: Esta configuración solo estará activa una vez.</value>
 
 Cambia a la misma cuenta en Steam o en Archivo → Cuentas para continuar.</value>
   </data>
+  <data name="library_start_selected_target" xml:space="preserve">
+    <value>Farmear seleccionados hasta la meta</value>
+  </data>
+  <data name="target_hours_complete" xml:space="preserve">
+    <value>Meta de horas completada</value>
+  </data>
 </root>

@@ -506,4 +506,10 @@
 
 请在 Steam 或 [文件 → 账号] 中切换到同一账号以继续。</value>
   </data>
+  <data name="library_start_selected_target" xml:space="preserve">
+    <value>挂机已选游戏直至目标</value>
+  </data>
+  <data name="target_hours_complete" xml:space="preserve">
+    <value>已达到目标小时数</value>
+  </data>
 </root>

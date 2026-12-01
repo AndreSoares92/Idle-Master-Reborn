@@ -27,13 +27,14 @@ namespace IdleMasterReborn
         private readonly Label lblTargetHours;
         private readonly NumericUpDown nudTargetHours;
         private readonly Button btnFarmToTarget;
+        private readonly Button btnFarmSelectedToTarget;
 
         public frmGameLibrary(frmMain parentForm)
         {
             mainForm = parentForm;
 
             Text = localization.strings.library_title;
-            ClientSize = new Size(520, 480);
+            ClientSize = new Size(520, 512);
             StartPosition = FormStartPosition.CenterParent;
             FormBorderStyle = FormBorderStyle.FixedDialog;
             MaximizeBox = false;
@@ -107,9 +108,17 @@ namespace IdleMasterReborn
             };
             btnFarmToTarget.Click += btnFarmToTarget_Click;
 
+            btnFarmSelectedToTarget = new Button
+            {
+                Location = new Point(260, 434),
+                Size = new Size(248, 26),
+                Text = localization.strings.library_start_selected_target
+            };
+            btnFarmSelectedToTarget.Click += btnFarmSelectedToTarget_Click;
+
             btnClear = new Button
             {
-                Location = new Point(12, 440),
+                Location = new Point(12, 434),
                 Size = new Size(110, 26),
                 Text = localization.strings.library_clear
             };
@@ -117,15 +126,15 @@ namespace IdleMasterReborn
 
             btnStart = new Button
             {
-                Location = new Point(312, 440),
-                Size = new Size(110, 26),
+                Location = new Point(260, 472),
+                Size = new Size(160, 26),
                 Text = localization.strings.library_start
             };
             btnStart.Click += btnStart_Click;
 
             btnCancel = new Button
             {
-                Location = new Point(428, 440),
+                Location = new Point(428, 472),
                 Size = new Size(80, 26),
                 Text = localization.strings.cancel.Replace("&", "")
             };
@@ -138,6 +147,7 @@ namespace IdleMasterReborn
             Controls.Add(lblTargetHours);
             Controls.Add(nudTargetHours);
             Controls.Add(btnFarmToTarget);
+            Controls.Add(btnFarmSelectedToTarget);
             Controls.Add(btnClear);
             Controls.Add(btnStart);
             Controls.Add(btnCancel);
@@ -165,6 +175,7 @@ namespace IdleMasterReborn
 
             btnStart.Enabled = false;
             btnFarmToTarget.Enabled = false;
+            btnFarmSelectedToTarget.Enabled = false;
             lvGames.Items.Add(new ListViewItem(localization.strings.library_loading));
 
             _allGames = await SteamLibrary.GetOwnedGamesAsync();
@@ -178,6 +189,8 @@ namespace IdleMasterReborn
             if (_allGames == null || _allGames.Count == 0)
             {
                 btnFarmToTarget.Text = localization.strings.library_start_target;
+                btnFarmSelectedToTarget.Text = localization.strings.library_start_selected_target;
+                btnFarmSelectedToTarget.Enabled = false;
                 return;
             }
 
@@ -192,8 +205,15 @@ namespace IdleMasterReborn
                 g.HoursPlayed < (double)target
                 && !Settings.Default.blacklist.Contains(g.AppId.ToString()));
 
+            int pendingSelected = _allGames.Count(g =>
+                _selectedAppIds.Contains(g.AppId)
+                && g.HoursPlayed < (double)target);
+
             btnFarmToTarget.Text = string.Format("{0} ({1})", localization.strings.library_start_target, pending);
             btnFarmToTarget.Enabled = pending > 0;
+
+            btnFarmSelectedToTarget.Text = string.Format("{0} ({1})", localization.strings.library_start_selected_target, pendingSelected);
+            btnFarmSelectedToTarget.Enabled = pendingSelected > 0;
         }
 
         private void ApplyTheme()
@@ -266,6 +286,10 @@ namespace IdleMasterReborn
             }
 
             lvGames.EndUpdate();
+            if (lvGames.Items.Count > 0)
+            {
+                lvGames.EnsureVisible(0);
+            }
             ThemeManager.AutoFillFirstColumn(lvGames);
             _isPopulating = false;
             UpdateSelectedCountLabel();
@@ -335,6 +359,7 @@ namespace IdleMasterReborn
         private void UpdateSelectedCountLabel()
         {
             lblSelectedCount.Text = string.Format(localization.strings.library_selected_count, _selectedAppIds.Count, MaxSelectableGames);
+            UpdateTargetCountPreview();
         }
 
         private void btnClear_Click(object sender, EventArgs e)
@@ -383,11 +408,22 @@ namespace IdleMasterReborn
             Close();
         }
 
-        private async void btnFarmToTarget_Click(object sender, EventArgs e)
+        private void btnFarmToTarget_Click(object sender, EventArgs e)
+        {
+            StartTargetHoursMode(false);
+        }
+
+        private void btnFarmSelectedToTarget_Click(object sender, EventArgs e)
+        {
+            StartTargetHoursMode(true);
+        }
+
+        private async void StartTargetHoursMode(bool onlySelected)
         {
             double target = (double)nudTargetHours.Value;
             bool hasPending = _allGames.Any(g =>
-                g.HoursPlayed < target
+                (!onlySelected || _selectedAppIds.Contains(g.AppId))
+                && g.HoursPlayed < target
                 && !Settings.Default.blacklist.Contains(g.AppId.ToString()));
 
             if (!hasPending)
@@ -400,9 +436,18 @@ namespace IdleMasterReborn
                 return;
             }
 
+            if (onlySelected)
+            {
+                Settings.Default.whitelist.Clear();
+                foreach (int id in _selectedAppIds.Take(MaxSelectableGames))
+                {
+                    Settings.Default.whitelist.Add(id.ToString());
+                }
+            }
+
             Settings.Default.TargetHours = target;
             Settings.Default.IdlingModeTargetHours = true;
-            Settings.Default.IdlingModeWhitelist = false;
+            Settings.Default.IdlingModeWhitelist = onlySelected;
             Settings.Default.fastMode = false;
             Settings.Default.OneThenMany = false;
             Settings.Default.OnlyOneGameIdle = false;
@@ -421,7 +466,7 @@ namespace IdleMasterReborn
                 mainForm.StartMultipleIdle();
             }
 
-            mainForm.TimeLeft = 300;
+            mainForm.TimeLeft = 120;
             mainForm.EnableCardDropCheckTimer();
             mainForm.UpdateStateInfo();
 

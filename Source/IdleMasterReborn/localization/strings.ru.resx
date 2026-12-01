@@ -508,4 +508,10 @@
 
 Переключитесь на тот же аккаунт в Steam или в Файл → Аккаунты, чтобы продолжить.</value>
   </data>
+  <data name="library_start_selected_target" xml:space="preserve">
+    <value>Фармить выбранные до цели</value>
+  </data>
+  <data name="target_hours_complete" xml:space="preserve">
+    <value>Цель по часам выполнена</value>
+  </data>
 </root>

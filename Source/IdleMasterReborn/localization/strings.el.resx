@@ -506,4 +506,10 @@
 
 Αλλάξτε στον ίδιο λογαριασμό στο Steam ή στο Αρχείο → Λογαριασμοί για να συνεχίσετε.</value>
   </data>
+  <data name="library_start_selected_target" xml:space="preserve">
+    <value>Φαρμάρισμα επιλεγμένων έως τον στόχο</value>
+  </data>
+  <data name="target_hours_complete" xml:space="preserve">
+    <value>Ο στόχος ωρών ολοκληρώθηκε</value>
+  </data>
 </root>

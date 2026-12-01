@@ -508,4 +508,10 @@ Haluatko avata lataussivun?</value>
 
 Vaihda samaan tiliin Steamissä tai kohdassa Tiedosto → Tilit jatkaaksesi.</value>
   </data>
+  <data name="library_start_selected_target" xml:space="preserve">
+    <value>Farmaa valitut tavoitteeseen</value>
+  </data>
+  <data name="target_hours_complete" xml:space="preserve">
+    <value>Tavoitetunnit saavutettu</value>
+  </data>
 </root>

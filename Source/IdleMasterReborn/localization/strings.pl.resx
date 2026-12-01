@@ -508,4 +508,10 @@ Czy chcesz otworzyć stronę pobierania?</value>
 
 Przełącz się na to samo konto w Steam lub w Plik → Konta, aby kontynuować.</value>
   </data>
+  <data name="library_start_selected_target" xml:space="preserve">
+    <value>Farmuj wybrane do celu</value>
+  </data>
+  <data name="target_hours_complete" xml:space="preserve">
+    <value>Cel godzin osiągnięty</value>
+  </data>
 </root>

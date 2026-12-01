@@ -1048,5 +1048,17 @@ namespace IdleMasterReborn.localization {
                 return ResourceManager.GetString("steam_account_mismatch_message", resourceCulture);
             }
         }
+
+        internal static string library_start_selected_target {
+            get {
+                return ResourceManager.GetString("library_start_selected_target", resourceCulture);
+            }
+        }
+
+        internal static string target_hours_complete {
+            get {
+                return ResourceManager.GetString("target_hours_complete", resourceCulture);
+            }
+        }
     }
 }

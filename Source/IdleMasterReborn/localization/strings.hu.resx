@@ -505,4 +505,10 @@ Megnyitja a letöltési oldalt?</value>
 
 Váltson ugyanarra a fiókra a Steamben vagy a Fájl → Fiókok menüben a folytatáshoz.</value>
   </data>
+  <data name="library_start_selected_target" xml:space="preserve">
+    <value>Kijelöltek farmolása a célig</value>
+  </data>
+  <data name="target_hours_complete" xml:space="preserve">
+    <value>Óracél teljesítve</value>
+  </data>
 </root>

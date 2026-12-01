@@ -508,4 +508,10 @@ Would you like to open the download page?</value>
 
 Switch to the same account in Steam or in File → Accounts to continue.</value>
   </data>
+  <data name="library_start_selected_target" xml:space="preserve">
+    <value>Farm selected to target</value>
+  </data>
+  <data name="target_hours_complete" xml:space="preserve">
+    <value>Target hours complete</value>
+  </data>
 </root>

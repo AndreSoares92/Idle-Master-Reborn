@@ -508,4 +508,10 @@ Dorești să deschizi pagina de descărcare?</value>
 
 Comută la același cont în Steam sau în Fișier → Conturi pentru a continua.</value>
   </data>
+  <data name="library_start_selected_target" xml:space="preserve">
+    <value>Farmează jocurile selectate până la țintă</value>
+  </data>
+  <data name="target_hours_complete" xml:space="preserve">
+    <value>Obiectiv de ore îndeplinit</value>
+  </data>
 </root>

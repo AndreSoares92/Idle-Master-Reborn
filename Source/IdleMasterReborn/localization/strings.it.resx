@@ -506,4 +506,10 @@ Vuoi aprire la pagina di download?</value>
 
 Passa allo stesso account in Steam o in File → Account per continuare.</value>
   </data>
+  <data name="library_start_selected_target" xml:space="preserve">
+    <value>Farma selezionati fino all'obiettivo</value>
+  </data>
+  <data name="target_hours_complete" xml:space="preserve">
+    <value>Obiettivo di ore completato</value>
+  </data>
 </root>

@@ -508,4 +508,10 @@ Vil du åpne nedlastingssiden?</value>
 
 Bytt til samme konto i Steam eller under Fil → Kontoer for å fortsätta.</value>
   </data>
+  <data name="library_start_selected_target" xml:space="preserve">
+    <value>Farm valgte til målet</value>
+  </data>
+  <data name="target_hours_complete" xml:space="preserve">
+    <value>Timemål fullført</value>
+  </data>
 </root>

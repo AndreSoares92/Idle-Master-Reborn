@@ -508,4 +508,10 @@ Napomena: pritisnite Odustani za prekid.</value>
 
 Prebacite se na isti račun u Steamu ili u Datoteka → Računi za nastavak.</value>
   </data>
+  <data name="library_start_selected_target" xml:space="preserve">
+    <value>Farmaj odabrane do cilja</value>
+  </data>
+  <data name="target_hours_complete" xml:space="preserve">
+    <value>Cilj sati postignut</value>
+  </data>
 </root>

@@ -506,4 +506,10 @@
 
 続行するにはSteamまたは「ファイル → アカウント」で同じアカウントに切り替えてください。</value>
   </data>
+  <data name="library_start_selected_target" xml:space="preserve">
+    <value>選択したゲームを目標まで稼ぐ</value>
+  </data>
+  <data name="target_hours_complete" xml:space="preserve">
+    <value>目標時間を達成しました</value>
+  </data>
 </root>
