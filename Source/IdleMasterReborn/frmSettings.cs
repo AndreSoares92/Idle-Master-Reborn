@@ -278,8 +278,10 @@ namespace IdleMasterReborn
 
         private void btnAdvanced_Click(object sender, EventArgs e)
         {
-            var frm = new frmSettingsAdvanced();
-            frm.ShowDialog();
+            using (var frm = new frmSettingsAdvanced())
+            {
+                frm.ShowDialog();
+            }
         }
 
         private void cboTheme_SelectedIndexChanged(object sender, EventArgs e)

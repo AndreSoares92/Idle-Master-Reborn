@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Diagnostics;
 using System.Globalization;
+using System.IO;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using HtmlAgilityPack;
@@ -33,7 +34,14 @@ namespace IdleMasterReborn
 
         private Process idleProcess;
 
-        public bool InIdle { get { return idleProcess != null && !idleProcess.HasExited; } }
+        public bool InIdle
+        {
+            get
+            {
+                try { return idleProcess != null && !idleProcess.HasExited; }
+                catch { return false; }
+            }
+        }
 
         public bool WasStarted { get; private set; }
 
@@ -44,8 +52,20 @@ namespace IdleMasterReborn
             if (InIdle)
                 return idleProcess;
 
+            if (idleProcess != null)
+            {
+                try { idleProcess.Dispose(); }
+                catch { }
+                idleProcess = null;
+            }
+
             WasStarted = true;
-            idleProcess = Process.Start(new ProcessStartInfo("steam-idle.exe", AppId.ToString()) { WindowStyle = ProcessWindowStyle.Hidden });
+            string baseDir = AppDomain.CurrentDomain.BaseDirectory;
+            idleProcess = Process.Start(new ProcessStartInfo(Path.Combine(baseDir, "steam-idle.exe"), AppId.ToString())
+            {
+                WorkingDirectory = baseDir,
+                WindowStyle = ProcessWindowStyle.Hidden
+            });
             return idleProcess;
         }
 
@@ -59,6 +79,15 @@ namespace IdleMasterReborn
             }
             catch
             {
+            }
+            finally
+            {
+                if (idleProcess != null)
+                {
+                    try { idleProcess.Dispose(); }
+                    catch { }
+                    idleProcess = null;
+                }
             }
         }
 

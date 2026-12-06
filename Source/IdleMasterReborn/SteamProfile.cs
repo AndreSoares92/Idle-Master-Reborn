@@ -39,7 +39,11 @@ namespace IdleMasterReborn
             var userName = "User " + GetSteamId();
             try
             {
-                var xmlRaw = new WebClient() { Encoding = Encoding.UTF8 }.DownloadString(string.Format("{0}/?xml=1", steamUrl));
+                string xmlRaw;
+                using (var client = new WebClient() { Encoding = Encoding.UTF8 })
+                {
+                    xmlRaw = client.DownloadString(string.Format("{0}/?xml=1", steamUrl));
+                }
                 var xml = new XmlDocument();
                 xml.LoadXml(xmlRaw);
                 var nameNode = xml.SelectSingleNode("//steamID");

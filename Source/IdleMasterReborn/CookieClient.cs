@@ -34,16 +34,18 @@ namespace IdleMasterReborn
         {
             while (true)
             {
-                var client = new CookieClient();
                 var content = string.Empty;
 
-                try
+                using (var client = new CookieClient())
                 {
-                    content = await client.DownloadStringTaskAsync(url);
-                }
-                catch (Exception ex)
-                {
-                    Logger.Exception(ex, "CookieClient -> GetHttpAsync, for url = " + url);
+                    try
+                    {
+                        content = await client.DownloadStringTaskAsync(url);
+                    }
+                    catch (Exception ex)
+                    {
+                        Logger.Exception(ex, "CookieClient -> GetHttpAsync, for url = " + url);
+                    }
                 }
 
                 if (!string.IsNullOrWhiteSpace(content) || count == 0)
@@ -276,20 +278,27 @@ namespace IdleMasterReborn
         {
             try
             {
-                var baseResponse = base.GetWebResponse(request);
+                var baseResponse = base.GetWebResponse(request, result);
+                var httpResponse = baseResponse as HttpWebResponse;
 
-                var cookies = (baseResponse as HttpWebResponse).Cookies;
-
-                // If Steam marks steamLoginSecure as deleted, clear only the access cookie
-                // so IsLogined() can attempt a silent refresh using steamRefresh_steam.
-                Cookie loginCookie = cookies["steamLoginSecure"];
-                if (loginCookie != null && loginCookie.Value == "deleted")
+                if (httpResponse != null)
                 {
-                    Settings.Default.steamLoginSecure = string.Empty;
-                    Settings.Default.Save();
+                    var cookies = httpResponse.Cookies;
+
+                    // If Steam marks steamLoginSecure as deleted, clear only the access cookie
+                    // so IsLogined() can attempt a silent refresh using steamRefresh_steam.
+                    Cookie loginCookie = cookies["steamLoginSecure"];
+                    if (loginCookie != null && loginCookie.Value == "deleted")
+                    {
+                        Settings.Default.steamLoginSecure = string.Empty;
+                        Settings.Default.Save();
+                    }
                 }
 
-                ResponseUri = baseResponse.ResponseUri;
+                if (baseResponse != null)
+                {
+                    ResponseUri = baseResponse.ResponseUri;
+                }
 
                 return baseResponse;
             }

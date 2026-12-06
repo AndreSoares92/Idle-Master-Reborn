@@ -11,21 +11,35 @@ namespace IdleMasterReborn
     {
         private static readonly object LogLock = new object();
 
-        private static readonly string ExceptionPath = Path.Combine(Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location), "error.log");
+        private static readonly string ExceptionPath = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "IdleMasterReborn",
+            "error.log");
 
         public static void Exception(Exception ex, params string[] messages)
         {
             var contents = string.Concat(DateTime.Now, "   ", string.Join(Environment.NewLine, messages),
-              Environment.NewLine, ex.ToString(), Environment.NewLine);
+              Environment.NewLine, ex != null ? ex.ToString() : string.Empty, Environment.NewLine);
             Write(contents, ExceptionPath);
         }
 
         private static void Write(string contents, string path)
         {
             Console.WriteLine(contents);
-            using (TimedLock.Lock(LogLock))
+            try
             {
-                File.AppendAllText(path, contents, Encoding.UTF8);
+                using (TimedLock.Lock(LogLock))
+                {
+                    string dir = Path.GetDirectoryName(path);
+                    if (!string.IsNullOrEmpty(dir) && !Directory.Exists(dir))
+                    {
+                        Directory.CreateDirectory(dir);
+                    }
+                    File.AppendAllText(path, contents, Encoding.UTF8);
+                }
+            }
+            catch
+            {
             }
         }
     }

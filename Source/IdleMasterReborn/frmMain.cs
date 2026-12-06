@@ -303,22 +303,26 @@ namespace IdleMasterReborn
                 String username = WindowsIdentity.GetCurrent().Name;
                 foreach (var process in Process.GetProcessesByName("steam-idle"))
                 {
-                    ManagementObjectSearcher searcher = new ManagementObjectSearcher("Select * From Win32_Process Where ProcessID = " + process.Id);
-                    ManagementObjectCollection processList = searcher.Get();
-
-                    foreach (ManagementObject obj in processList)
+                    using (process)
+                    using (ManagementObjectSearcher searcher = new ManagementObjectSearcher("Select * From Win32_Process Where ProcessID = " + process.Id))
+                    using (ManagementObjectCollection processList = searcher.Get())
                     {
-                        string[] argList = new string[] { string.Empty, string.Empty };
-                        int returnVal = Convert.ToInt32(obj.InvokeMethod("GetOwner", argList));
-                        if (returnVal == 0)
+                        foreach (ManagementObject obj in processList)
                         {
-                            if (argList[1] + "\\" + argList[0] == username)
+                            using (obj)
                             {
-                                process.Kill();
+                                string[] argList = new string[] { string.Empty, string.Empty };
+                                int returnVal = Convert.ToInt32(obj.InvokeMethod("GetOwner", argList));
+                                if (returnVal == 0)
+                                {
+                                    if (argList[1] + "\\" + argList[0] == username)
+                                    {
+                                        process.Kill();
+                                    }
+                                }
                             }
                         }
                     }
-
                 }
             }
             catch (Exception ex)
@@ -1021,13 +1025,16 @@ namespace IdleMasterReborn
 
         private void frmMain_Load(object sender, EventArgs e)
         {
-            if (File.Exists(Environment.CurrentDirectory + "\\steam_api.dll") == false)
+            string baseDir = AppDomain.CurrentDomain.BaseDirectory;
+            string steamApiPath = Path.Combine(baseDir, "steam_api.dll");
+            string steamIdlePath = Path.Combine(baseDir, "steam-idle.exe");
+            if (!File.Exists(steamApiPath))
             {
-                CopyResource("IdleMasterReborn.Resources.steam_api.dll", Environment.CurrentDirectory + @"\steam_api.dll");
+                CopyResource("IdleMasterReborn.Resources.steam_api.dll", steamApiPath);
             }
-            if (File.Exists(Environment.CurrentDirectory + "\\steam-idle.exe") == false)
+            if (!File.Exists(steamIdlePath))
             {
-                CopyResource("IdleMasterReborn.Resources.steam-idle.exe", Environment.CurrentDirectory + @"\steam-idle.exe");
+                CopyResource("IdleMasterReborn.Resources.steam-idle.exe", steamIdlePath);
             }
 
             // Update the settings, if needed.  When the application updates, settings will persist.
@@ -1399,8 +1406,10 @@ namespace IdleMasterReborn
 
         private void blacklistToolStripMenuItem_Click(object sender, EventArgs e)
         {
-            var frm = new frmBlacklist();
-            frm.ShowDialog();
+            using (var frm = new frmBlacklist())
+            {
+                frm.ShowDialog();
+            }
 
             if (CurrentBadge != null && Settings.Default.blacklist.Cast<string>().Any(appid => appid == CurrentBadge.StringId))
                 btnSkip.PerformClick();
@@ -1408,6 +1417,9 @@ namespace IdleMasterReborn
 
         private void blacklistCurrentGameToolStripMenuItem_Click(object sender, EventArgs e)
         {
+            if (CurrentBadge == null)
+                return;
+
             Settings.Default.blacklist.Add(CurrentBadge.StringId);
             Settings.Default.Save();
 
@@ -1415,8 +1427,10 @@ namespace IdleMasterReborn
         }
         private void statisticsToolStripMenuItem_Click(object sender, EventArgs e)
         {
-            var frm = new frmStatistics(statistics);
-            frm.ShowDialog();
+            using (var frm = new frmStatistics(statistics))
+            {
+                frm.ShowDialog();
+            }
         }
 
         private void settingsToolStripMenuItem_Click(object sender, EventArgs e)
@@ -1428,8 +1442,10 @@ namespace IdleMasterReborn
             Boolean previous_behavior3 = Settings.Default.fastMode;
             Boolean previous_behavior4 = Settings.Default.IdlingModeWhitelist;
             Boolean previous_behavior5 = Settings.Default.IdlingModeTargetHours;
-            Form frm = new frmSettings();
-            frm.ShowDialog();
+            using (Form frm = new frmSettings())
+            {
+                frm.ShowDialog();
+            }
 
             if (previous != Settings.Default.sort || previous_behavior != Settings.Default.OnlyOneGameIdle || previous_behavior2 != Settings.Default.OneThenMany
                 || previous_behavior3 != Settings.Default.fastMode || previous_behavior4 != Settings.Default.IdlingModeWhitelist || previous_behavior5 != Settings.Default.IdlingModeTargetHours)
@@ -1504,8 +1520,10 @@ namespace IdleMasterReborn
 
         private void aboutToolStripMenuItem_Click(object sender, EventArgs e)
         {
-            var frm = new frmAbout();
-            frm.ShowDialog();
+            using (var frm = new frmAbout())
+            {
+                frm.ShowDialog();
+            }
         }
 
         private void checkForUpdatesToolStripMenuItem_Click(object sender, EventArgs e)
@@ -1728,6 +1746,9 @@ namespace IdleMasterReborn
         #region LINKS
         private void lblGameName_LinkClicked(object sender, LinkLabelLinkClickedEventArgs e)
         {
+            if (CurrentBadge == null)
+                return;
+
             Process.Start("https://store.steampowered.com/app/" + CurrentBadge.AppId);
         }
 
@@ -2042,8 +2063,9 @@ namespace IdleMasterReborn
             lblSteamStatus.ForeColor = isSteamRunning ? colorGreen : this.ForeColor; // JN: Changed color of the not connected status
             picSteamStatus.Image = isSteamRunning ? imgTrue : imgFalse; // JN: Supports dark theme
             tmrCheckSteam.Interval = isSteamRunning ? 5000 : 500;
-            skipGameToolStripMenuItem.Enabled = isSteamRunning;
-            pauseIdlingToolStripMenuItem.Enabled = isSteamRunning;
+            skipGameToolStripMenuItem.Enabled = isSteamRunning && btnSkip.Visible;
+            pauseIdlingToolStripMenuItem.Enabled = isSteamRunning && btnPause.Visible;
+            resumeIdlingToolStripMenuItem.Enabled = isSteamRunning && btnResume.Visible;
             IsSteamReady = isSteamRunning;
 
             if (_wasAccountMismatch && isSteamRunning && IsCookieReady)
