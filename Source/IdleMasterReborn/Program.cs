@@ -1,5 +1,7 @@
 ﻿using System;
+using System.Configuration;
 using System.IO;
+using System.Linq;
 using System.Net;
 using System.Text;
 using System.Threading;
@@ -31,6 +33,7 @@ namespace IdleMasterReborn
                 Application.SetCompatibleTextRenderingDefault(false);
 
                 MigrateLegacyUserConfig();
+                MigrateMovedUserConfig();
 
                 Application.Run(new frmMain());
             }
@@ -55,6 +58,43 @@ namespace IdleMasterReborn
                         File.WriteAllText(configPath, content, new UTF8Encoding(false));
                     }
                 }
+            }
+            catch
+            {
+            }
+        }
+
+        private static void MigrateMovedUserConfig()
+        {
+            try
+            {
+                string currentConfigPath = ConfigurationManager.OpenExeConfiguration(ConfigurationUserLevel.PerUserRoamingAndLocal).FilePath;
+                if (string.IsNullOrWhiteSpace(currentConfigPath) || File.Exists(currentConfigPath))
+                    return;
+
+                string appDataDir = Path.Combine(
+                    Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                    "IdleMasterReborn");
+                if (!Directory.Exists(appDataDir))
+                    return;
+
+                var latestConfig = Directory.GetFiles(appDataDir, "user.config", SearchOption.AllDirectories)
+                    .Where(p => !string.Equals(p, currentConfigPath, StringComparison.OrdinalIgnoreCase))
+                    .Select(p => new FileInfo(p))
+                    .Where(fi => fi.Length > 0)
+                    .OrderByDescending(fi => fi.LastWriteTimeUtc)
+                    .FirstOrDefault();
+
+                if (latestConfig == null)
+                    return;
+
+                string targetDir = Path.GetDirectoryName(currentConfigPath);
+                if (!string.IsNullOrEmpty(targetDir) && !Directory.Exists(targetDir))
+                {
+                    Directory.CreateDirectory(targetDir);
+                }
+
+                File.Copy(latestConfig.FullName, currentConfigPath, false);
             }
             catch
             {
