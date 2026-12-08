@@ -6,6 +6,7 @@ All notable changes to **Idle Master Reborn** are documented in this file.
 
 ### Added
 - **Automatic config migration on folder move:** Moving `IdleMasterReborn.exe` to a new folder now automatically migrates the most recent `user.config` from `%LocalAppData%\IdleMasterReborn\` so settings are preserved.
+- **Single-instance window activation:** Launching Idle Master Reborn while it is already running now restores and focuses the existing window (including from the system tray) instead of exiting silently.
 
 ### Fixed
 - **Crash-safe logging in AppData:** Moved `error.log` from the application directory to `%LocalAppData%\IdleMasterReborn\error.log` and wrapped log writes in a `try/catch`, preventing crashes when running from read-only folders.
