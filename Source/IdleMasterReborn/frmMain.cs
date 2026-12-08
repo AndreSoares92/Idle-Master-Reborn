@@ -1396,6 +1396,28 @@ namespace IdleMasterReborn
             WindowState = FormWindowState.Normal;
             Activate();
         }
+
+        public void RestoreAndActivate()
+        {
+            if (IsDisposed)
+                return;
+
+            notifyIcon1.Visible = false;
+            if (!Visible)
+            {
+                Show();
+            }
+            if (WindowState == FormWindowState.Minimized)
+            {
+                WindowState = FormWindowState.Normal;
+            }
+
+            bool prevTopMost = TopMost;
+            TopMost = true;
+            TopMost = prevTopMost;
+            BringToFront();
+            Activate();
+        }
         #endregion
 
         #region MENU ITEMS

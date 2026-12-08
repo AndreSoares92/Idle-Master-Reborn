@@ -11,6 +11,9 @@ namespace IdleMasterReborn
 {
     static class Program
     {
+        private const string SingleInstanceMutexName = "IdleMasterReborn_SingleInstance_Mutex";
+        private const string ShowInstanceEventName = "IdleMasterReborn_ShowInstance_Event";
+
         /// <summary>
         /// The main entry point for the application.
         /// </summary>
@@ -18,10 +21,20 @@ namespace IdleMasterReborn
         static void Main()
         {
             bool createdNew;
-            using (var mutex = new Mutex(true, "IdleMasterReborn_SingleInstance_Mutex", out createdNew))
+            using (var mutex = new Mutex(true, SingleInstanceMutexName, out createdNew))
             {
                 if (!createdNew)
                 {
+                    try
+                    {
+                        using (var showEvent = EventWaitHandle.OpenExisting(ShowInstanceEventName))
+                        {
+                            showEvent.Set();
+                        }
+                    }
+                    catch
+                    {
+                    }
                     return;
                 }
 
@@ -35,7 +48,37 @@ namespace IdleMasterReborn
                 MigrateLegacyUserConfig();
                 MigrateMovedUserConfig();
 
-                Application.Run(new frmMain());
+                using (var showEvent = new EventWaitHandle(false, EventResetMode.AutoReset, ShowInstanceEventName))
+                {
+                    var mainForm = new frmMain();
+                    RegisteredWaitHandle waitHandle = ThreadPool.RegisterWaitForSingleObject(
+                        showEvent,
+                        (state, timedOut) =>
+                        {
+                            try
+                            {
+                                if (!mainForm.IsDisposed && mainForm.IsHandleCreated)
+                                {
+                                    mainForm.BeginInvoke(new Action(mainForm.RestoreAndActivate));
+                                }
+                            }
+                            catch
+                            {
+                            }
+                        },
+                        null,
+                        Timeout.Infinite,
+                        false);
+
+                    try
+                    {
+                        Application.Run(mainForm);
+                    }
+                    finally
+                    {
+                        waitHandle.Unregister(null);
+                    }
+                }
             }
         }
 
